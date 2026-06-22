@@ -14,6 +14,15 @@ function attachInternalHeaders(proxyReq, req) {
     proxyReq.setHeader("X-User-Role", req.user.role);
   }
   fixRequestBody(proxyReq, req);
+
+  logger.debug({
+    msg: "[Naturisa HTTP] Solicitud proxeada",
+    method: proxyReq.method,
+    path: proxyReq.path,
+    token: INTERNAL_TOKEN ? `"${INTERNAL_TOKEN}"` : "(vacío)",
+    userId: req.user?.id,
+    userRole: req.user?.role,
+  });
 }
 
 const httpProxy = createProxyMiddleware({
@@ -21,6 +30,13 @@ const httpProxy = createProxyMiddleware({
   changeOrigin: true,
   on: {
     proxyReq: attachInternalHeaders,
+    proxyRes(proxyRes, req) {
+      logger.debug({
+        msg: "[Naturisa HTTP] Respuesta del backend",
+        status: proxyRes.statusCode,
+        path: req.url,
+      });
+    },
     error(_err, _req, res) {
       res.status(502).json({ error: "Backend Naturisa no disponible" });
     },
@@ -57,6 +73,6 @@ export const naturisaWsProxy = createProxyMiddleware({
 const router = Router();
 
 router.get("/api/naturisa/auth/me", requireAuth, httpProxy);
-router.get("/api/naturisa/historial/*path", requireAuth, httpProxy);
+router.get("/api/naturisa/:sector/historial/*path", requireAuth, httpProxy);
 
 export { router as naturisaRouter };
